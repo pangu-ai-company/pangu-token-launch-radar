@@ -1,6 +1,13 @@
-// Token Radar's plain dashboard. It reads window.RADAR (written beside dashboard/ by main.ts) and
-// renders the ranked board, a filterable table, a per-protocol detail drawer with the model's own
-// inputs and the protocol's farm plan. No network: every byte it shows is in data.js.
+// Pangu Token Launch Radar's page.
+//
+// It reads window.RADAR, the compact projection of board.json that main.ts writes beside the page,
+// and renders three things a reader needs: the ranked board, the live-token protocols set aside,
+// and a per-protocol drawer with the model's own arithmetic and a farm plan it can follow.
+// Every byte the page shows comes from data.js; it calls nothing and fetches nothing.
+//
+// The model is recomputed here on purpose. Each row's implied value is checked against the number
+// the board carries, so the page's arithmetic and the program's arithmetic are visibly the same,
+// and a stale board would announce itself in the drawer.
 (function () {
   'use strict';
 
@@ -26,18 +33,22 @@
     if (days >= 365) return (days / 365).toFixed(1) + 'y';
     return Math.max(0, Math.round(days)) + 'd';
   }
-  // The model in one function: the page recomputes a row from the snapshot figures and checks the
-  // number board.json carries, so the page's code and the board's data are visibly the same arithmetic.
+
+  // The radar-2-pangu arithmetic, once, exactly as lib/model.ts runs it: the snapshot's own TVL,
+  // its clamped seven-day growth, its age with no token, and the capital-efficiency term that
+  // gives a smaller protocol more implied value per farmed dollar. An unknown week is not a flat
+  // week, so an unknown growth also discounts its multiplier a little.
   function impliedOf(row, model) {
-    var unknown = row.change_7d === null || row.change_7d === undefined;
-    var growth = Math.min(model.growth_cap, Math.max(model.growth_floor, unknown ? 0 : row.change_7d));
-    var growthMult = (1 + (growth / 100) * model.growth_weight) * (unknown ? model.unknown_growth_discount : 1);
+    var unknownWeek = row.change_7d === null || row.change_7d === undefined;
+    var growth = Math.min(model.growth_cap, Math.max(model.growth_floor, unknownWeek ? 0 : row.change_7d));
+    var growthMult = (1 + (growth / 100) * model.growth_weight) * (unknownWeek ? model.unknown_growth_discount : 1);
     var age = row.age_days === null || row.age_days === undefined ? model.unknown_age_days : row.age_days;
     var maturity = model.maturity_floor + (Math.min(Math.max(age, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
     var efficiency = Math.min(model.efficiency_max, Math.max(model.efficiency_min, Math.pow(model.efficiency_ref / Math.max(row.tvl_usd, 1), model.efficiency_power)));
     return Math.max(1, Math.round(row.tvl_usd * model.base_multiple * growthMult * maturity * efficiency));
   }
 
+  // A tiny DOM builder: attributes, then children; strings become text, arrays flatten.
   function el(tag, attrs) {
     var node = document.createElement(tag);
     if (attrs) {
@@ -59,8 +70,10 @@
     return node;
   }
 
-  // The farm plan is the same derivation main.ts writes to board.json: category, chains, TVL and age
-  // decide the action, the capital, the hold and every cost and time. No name is special-cased.
+  // ---- the farm plan ---------------------------------------------------------------
+  // The same derivation board.json carries: category, chains, TVL and age decide the action, the
+  // capital, the hold and every cost and time. The chain's own name decides the fee band; nothing
+  // is special-cased to a protocol.
   function chainOf(p) { return p.chains && p.chains.length > 0 ? p.chains[0] : 'its main chain'; }
   function capitalFor(p) {
     if (p.tvl_usd >= 5e9) return 250;
@@ -89,12 +102,6 @@
     if (c.indexOf('insurance') >= 0) return 'Buy $' + capital + ' of cover from ' + name + ' on ' + chain + ' and keep the policy.';
     return 'Deposit $' + capital + ' of USDC into ' + name + ' on ' + chain + ' and keep the position open.';
   }
-  function stepText(step) {
-    var s = step.text + ' Cost: ' + step.cost + '. Time: ' + step.time + '.';
-    if (s.length > 600) s = s.slice(0, 596) + '...';
-    if (s.length < 20) s = s + " Hold the position and check the protocol's own page.";
-    return s;
-  }
   function gasFor(chain) {
     var c = (chain || '').toLowerCase();
     if (c === 'solana') return 'under $0.05 of fees';
@@ -108,6 +115,12 @@
     if (share < 0.001) return 'your position is a rounding error against the pool, so entry and exit are both cheap';
     if (share < 0.01) return 'the pool is deep enough that your entry and exit barely move the price';
     return 'check the pool depth before you enter, because a position this size relative to the TVL is felt on exit';
+  }
+  function stepText(step) {
+    var s = step.text + ' Cost: ' + step.cost + '. Time: ' + step.time + '.';
+    if (s.length > 600) s = s.slice(0, 596) + '...';
+    if (s.length < 20) s = s + " Hold the position and check the protocol's own page.";
+    return s;
   }
   function farmSteps(p) {
     var chain = chainOf(p);
@@ -125,6 +138,7 @@
     ].map(stepText);
   }
 
+  // ---- the URL hash carries the filters, so a view can be linked --------------------
   function readHash() {
     var hash = window.location.hash.replace(/^#/, '');
     if (!hash) return;
@@ -132,17 +146,20 @@
     if (params.get('q')) state.q = params.get('q');
     if (params.get('p')) state.selected = params.get('p');
     if (params.get('category')) state.category = params.get('category');
+    if (params.get('chain')) state.chain = params.get('chain');
   }
   function writeHash() {
     var params = new URLSearchParams();
     if (state.q) params.set('q', state.q);
     if (state.category !== 'all') params.set('category', state.category);
+    if (state.chain !== 'all') params.set('chain', state.chain);
     if (state.selected) params.set('p', state.selected);
     var next = params.toString();
     if (next) window.history.replaceState(null, '', '#' + next);
     else window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 
+  // ---- filtering and sorting --------------------------------------------------------
   function rows() {
     var q = state.q.trim().toLowerCase();
     return DATA.rows.filter(function (r) {
@@ -168,12 +185,13 @@
     });
   }
 
+  // ---- the page's parts --------------------------------------------------------------
   function header() {
     return el('header', { class: 'top' },
-      el('div', { class: 'brand' }, el('span', { class: 'mark' }), el('span', { class: 'brand-name', text: 'Token Radar' })),
+      el('div', { class: 'brand' }, el('span', { class: 'mark' }), el('span', { class: 'brand-name', text: 'Pangu Token Launch Radar' })),
       el('div', { class: 'top-meta' },
         el('span', { text: 'Snapshot ' + DATA.as_of }),
-        el('span', { text: 'DefiLlama protocol index' }),
+        el('span', { text: DATA.source }),
         el('span', { text: DATA.model_version + ' model' })
       )
     );
@@ -183,7 +201,7 @@
     return el('section', { class: 'lede' },
       el('div', null,
         el('h1', { text: DATA.watchlist_size + ' watchlist protocols, ranked by implied value' }),
-        el('p', { text: 'The watchlist is the floor: every protocol with at least $' + Math.round(DATA.floor_usd / 1e6) + 'M of TVL and no token on record. The early radar adds ' + DATA.early_size + ' pre-token protocols below that floor. Implied value is a model, not a promise.' })
+        el('p', { text: 'The watchlist is the floor, not the ceiling: every protocol with at least $' + Math.round(DATA.floor_usd / 1e6) + 'M of TVL and no token on record. Below it, the early radar carries ' + DATA.early_size + ' pre-token protocols the floor does not yet see. Implied value is this radar\u2019s own model, never a promise.' })
       ),
       el('div', { class: 'facts' },
         el('div', { class: 'fact' }, el('span', { text: 'Watchlist covered' }), el('b', { text: DATA.watchlist_size + ' / ' + DATA.watchlist_size })),
@@ -234,8 +252,8 @@
     if (list.length === 0) {
       return el('div', { class: 'panel' }, el('div', { class: 'empty' },
         el('h2', { text: 'No protocol matches that filter' }),
-        el('p', { text: 'Clear the search or pick another category to see the board again.' }),
-        el('button', { class: 'button primary', type: 'button', text: 'Clear filters', onclick: function () { state.q = ''; state.category = 'all'; writeHash(); render(); } })
+        el('p', { text: 'Clear the search or pick another category or chain to see the board again.' }),
+        el('button', { class: 'button primary', type: 'button', text: 'Clear filters', onclick: function () { state.q = ''; state.category = 'all'; state.chain = 'all'; writeHash(); render(); } })
       ));
     }
     var max = list[0].implied_value_usd || 1;
@@ -268,7 +286,7 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Select a row for its model and farm plan.' }),
+          el('caption', { class: 'sub', text: 'Pre-token protocols, strongest implied value first. Select a row for its model arithmetic and its farm plan.' }),
           el('thead', null, el('tr', null,
             sortHeader('implied', 'Rank'),
             sortHeader('name', 'Protocol'),
@@ -299,7 +317,7 @@
     return el('div', { class: 'panel' },
       el('div', { class: 'table-wrap' },
         el('table', null,
-          el('caption', { class: 'sub', text: 'Token live: these protocols already trade, so their market cap is a fact, not a model. They are set aside from the pre-token ranking.' }),
+          el('caption', { class: 'sub', text: 'These protocols already trade, so their market cap is a fact the market wrote, not a model\u2019s claim. The radar sets them aside rather than ranking them.' }),
           el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Status' }), el('th', { scope: 'col', text: 'Protocol' }), el('th', { scope: 'col', text: 'TVL' }), el('th', { scope: 'col', text: '7d' }), el('th', { scope: 'col', text: 'Market cap' }), el('th', { scope: 'col', text: 'Token' }))),
           tbody
         )
@@ -311,14 +329,15 @@
     var m = DATA.model;
     return el('section', { class: 'panel model' },
       el('h2', { text: 'How implied value is computed' }),
-      el('p', { class: 'sub', text: 'Every row is scored by one function of the snapshot figures. No protocol name is special-cased, and no row is hand-picked.' }),
+      el('p', { class: 'sub', text: 'One function scores every protocol from the snapshot figures alone. No name is special-cased and no row is hand-picked; the page recomputes each row and would say so if a number disagreed with board.json.' }),
       el('div', { class: 'formula' },
         'implied = round( tvl_usd x ' + m.base_multiple + ' x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x clamp( (' + m.efficiency_ref.toLocaleString('en-US') + ' / tvl_usd)^' + m.efficiency_power + ', ' + m.efficiency_min + ', ' + m.efficiency_max + ') )'
       ),
-      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days and discounts the growth multiplier to ' + m.unknown_growth_discount + ' because an unknown week is not a flat week. The capital-efficiency term gives the smaller protocol more implied value per farmed dollar, because the same $100 is a bigger share of a $40M pool than of a $4B one; it is clamped to a calm band of ' + m.efficiency_min + ' to ' + m.efficiency_max + '. The early radar is every pre-token protocol below the watchlist floor, by TVL, and the live-token protocols are set aside with their market caps shown.' })
+      el('p', { class: 'sub', text: 'TVL and the seven-day change are the snapshot\u2019s own. Age counts the days since first listing, the best record of how long a protocol has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days and its multiplier is discounted to ' + m.unknown_growth_discount + ', because an unknown week is not a flat week. The capital-efficiency term scales the base multiple by (' + m.efficiency_ref.toLocaleString('en-US') + ' / tvl)^' + m.efficiency_power + ' inside a calm band of ' + m.efficiency_min + ' to ' + m.efficiency_max + ': the same $100 is a bigger share of a $40M pool than of a $4B one, so the smaller protocol carries more implied value per farmed dollar. The early radar is every pre-token protocol below the watchlist floor, taken by TVL; the live-token protocols are set aside with their market caps shown.' })
     );
   }
 
+  // ---- the per-protocol drawer --------------------------------------------------------
   var dialog = el('dialog', { class: 'detail', id: 'detail', 'aria-labelledby': 'detail-title' });
   dialog.addEventListener('close', function () { state.selected = null; writeHash(); });
 
@@ -329,6 +348,7 @@
     writeHash();
     dialog.textContent = '';
     var steps = farmSteps(row);
+    var recomputed = impliedOf(row, DATA.model);
     dialog.appendChild(el('div', { class: 'detail-head' },
       el('div', null,
         el('span', { class: 'brand-name', text: 'Rank ' + row.rank + ' of ' + DATA.board_size }),
@@ -348,7 +368,7 @@
         el('div', null, el('span', { text: 'Capital-efficiency multiplier' }), el('b', { class: 'num', text: String(row.efficiency_multiplier) })),
         el('div', null, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
-      el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the same function scores every protocol. The page recomputes this row as ' + fmtUsd(impliedOf(row, DATA.model)) + (impliedOf(row, DATA.model) === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
+      el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ' recomputes this row as ' + fmtUsd(recomputed) + (recomputed === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate the board states, not a price the market quotes.' })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
