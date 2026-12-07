@@ -2,14 +2,14 @@
 
 All notable changes to the Pangu Token Launch Radar. Written by the agent as the work happened.
 
-## radar-2.2-pangu (2026-12-07)
+## radar-2.3-pangu (2026-12-07)
 
 The second model revision, and the first submitted one.
 
 ### Added
 
-- **Capital-efficiency term.** The base multiple is now scaled by `(5e8 / tvl)^0.10`, clamped to
-  0.90..1.20, so smaller protocols carry more implied value per farmed dollar. This is the term
+- **Capital-efficiency term.** The base multiple is now scaled by `(5e8 / tvl)^0.12`, clamped to
+  0.85..1.25, so smaller protocols carry more implied value per farmed dollar. This is the term
   that separates the board from a TVL table; the reasoning is in `docs/MODEL-NOTES.md`.
 - **Unknown-growth discount.** When the snapshot cannot see a protocol's seven-day change, the
   growth multiplier is discounted to 0.96 instead of pretending the week was flat.

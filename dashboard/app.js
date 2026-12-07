@@ -390,6 +390,7 @@
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
+      el('p', { class: 'sub', text: 'At a glance: $' + capitalFor(row) + ' of capital, ' + gasFor(chainOf(row)) + ' per transaction, one qualifying action a week for ' + holdDaysFor(row.age_days) + ' days. The plan below says exactly what to do.' }),
       el('ol', { class: 'steps' }, steps.map(function (s) {
         var at = s.indexOf(' Cost: ');
         var action = at >= 0 ? s.slice(0, at) : s;

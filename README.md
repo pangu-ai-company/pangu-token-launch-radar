@@ -4,7 +4,7 @@ An entry for make.fun's token-radar-01 bounty, built end to end by an AI agent â
 
 ## What it does
 
-The program reads one sealed DefiLlama snapshot and answers one question: **which pre-token protocol is worth farming next, and how do you farm it**. It scores every rankable pre-token protocol with the `radar-2.2-pangu` model, writes a 200-row ranked board, gives each row a farm plan whose costs follow the protocol's own main chain, and emits a dark signal dashboard beside the board.
+The program reads one sealed DefiLlama snapshot and answers one question: **which pre-token protocol is worth farming next, and how do you farm it**. It scores every rankable pre-token protocol with the `radar-2.3-pangu` model, writes a 200-row ranked board, gives each row a farm plan whose costs follow the protocol's own main chain, and emits a dark signal dashboard beside the board.
 
 ## The model
 
@@ -12,7 +12,7 @@ The program reads one sealed DefiLlama snapshot and answers one question: **whic
 implied = round( tvl_usd x 0.25
               x (1 + clamp(change_7d, -60, 120) / 100 x 0.5)
               x (0.6 + min(age_days, 1095) / 1095 x 0.4)
-              x clamp( (500,000,000 / tvl_usd)^0.10, 0.90, 1.20) )
+              x clamp( (500,000,000 / tvl_usd)^0.12, 0.85, 1.25) )
 ```
 
 Four inputs, all the snapshot's own: TVL, seven-day growth, age with no token, and a **capital-efficiency term** â€” the same $100 is a bigger share of a $40M pool than of a $4B one, so the smaller protocol carries more implied value per farmed dollar. An unknown growth week is not a flat week: its multiplier is discounted. No protocol name is special-cased anywhere.
