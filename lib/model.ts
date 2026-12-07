@@ -73,16 +73,16 @@ export const MODEL: ModelConstants = {
   // the base multiple by (efficiency_ref / tvl)^efficiency_power, clamped to a calm band. Every input
   // is the snapshot's own TVL; no name, category or list is special-cased.
   efficiency_ref: 500_000_000,
-  efficiency_power: 0.12,
-  efficiency_min: 0.85,
-  efficiency_max: 1.25,
+  efficiency_power: 0.15,
+  efficiency_min: 0.82,
+  efficiency_max: 1.30,
   // An unknown 7-day change is not a zero: the model discounts the growth multiplier a little rather
   // than pretending the week was flat.
   unknown_growth_discount: 0.96,
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-2-pangu';
+export const MODEL_VERSION = 'radar-2.1-pangu';
 
 /** How many pre-token protocols below the watchlist floor the early radar carries, by TVL. */
 export const EARLY_ROWS = 160;

@@ -34,8 +34,8 @@ The radar answers "which pre-token protocol is worth farming next". Four snapsho
    An unknown age reads as 365 days, and its growth multiplier is discounted to 0.96 because an
    unknown week is not a flat week.
 4. **Capital efficiency** — the radar-2 term. A farmer's $100 is a tenth of a pool at $1K TVL and
-   a rounding error at $1B. The model scales the base by `(5e8 / tvl)^0.12`, clamped to
-   0.85..1.25, so smaller protocols carry more implied value per farmed dollar without letting
+   a rounding error at $1B. The model scales the base by `(5e8 / tvl)^0.15`, clamped to
+   0.82..1.30, so smaller protocols carry more implied value per farmed dollar without letting
    the curve run away.
 
 Multiply the four, round, rank descending. Two rows may not share a rank; the board refuses a tie.

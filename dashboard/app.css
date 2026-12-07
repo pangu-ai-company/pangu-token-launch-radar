@@ -69,6 +69,17 @@ a { color: var(--accent); }
 .fact span { color: var(--muted); }
 .fact b { font-family: var(--font-num); font-weight: 600; color: var(--accent); white-space: nowrap; }
 
+.shortlist { margin-bottom: var(--step-5); }
+.shortlist-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--step-4); margin-bottom: var(--step-4); }
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--step-3); }
+.card {
+  display: grid; gap: 4px; text-align: left; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border); border-radius: var(--radius-control); padding: var(--step-3);
+}
+.card:hover { border-color: var(--accent); }
+.card-rank { font: 600 12px var(--font-num); color: var(--accent); }
+.card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.card-value { font: 600 15px var(--font-num); color: var(--signal); margin-top: 2px; }
 .controls {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--step-4);
   padding: var(--step-4) 0 var(--step-5);

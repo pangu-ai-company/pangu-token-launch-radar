@@ -212,6 +212,24 @@
     );
   }
 
+  function shortlist() {
+    var top = DATA.rows.slice(0, 5);
+    return el('section', { class: 'panel shortlist' },
+      el('div', { class: 'shortlist-head' },
+        el('h2', { text: 'The next five to look at' }),
+        el('span', { class: 'sub', text: 'Highest implied value on this snapshot — select any card for its model and farm plan' })
+      ),
+      el('div', { class: 'cards' }, top.map(function (r) {
+        return el('button', { class: 'card', type: 'button', onclick: function () { openDetail(r.slug); } },
+          el('span', { class: 'card-rank', text: '#' + r.rank }),
+          el('b', { text: r.name }),
+          el('span', { class: 'sub', text: (r.category || 'Other') + ' · ' + fmtUsd(r.tvl_usd) + ' TVL' }),
+          el('span', { class: 'card-value', text: fmtUsd(r.implied_value_usd) })
+        );
+      }))
+    );
+  }
+
   function controls() {
     var categories = Array.from(new Set(DATA.rows.map(function (r) { return r.category || 'Other'; }))).sort();
     var chains = Array.from(new Set(DATA.rows.reduce(function (acc, r) { return acc.concat(r.chains || []); }, []))).sort();
@@ -391,6 +409,7 @@
     var shell = el('div', { class: 'shell' });
     shell.appendChild(header());
     shell.appendChild(lede());
+    shell.appendChild(shortlist());
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());

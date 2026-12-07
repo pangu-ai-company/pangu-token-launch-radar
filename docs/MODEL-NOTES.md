@@ -1,4 +1,4 @@
-# Model notes: radar-2-pangu
+# Model notes: radar-2.1-pangu
 
 Why the score looks the way it does, and what the constants buy. Also written by the agent,
 so the reasoning sits next to the code that runs it.
@@ -42,14 +42,14 @@ The unknown-age rule is two rules wearing one coat. Age 365 days is the neutral 
 week, the model refuses to pretend the week was flat, and a flat week plus full weight is
 exactly that pretence.
 
-### efficiency = clamp((5e8 / tvl)^0.12, 0.85, 1.25)
+### efficiency = clamp((5e8 / tvl)^0.15, 0.82, 1.30)
 
 The one term radar-2 adds, and the one that separates this board from a TVL table the most.
 
 - Why it exists: an airdrop is, in practice, a function of activity. A farmer who supplies 1%
   of a small pool has produced 1% of its activity; the same farmer at 0.001% of a giant has
   produced a rounding error. Implied value per farmed dollar therefore falls as TVL rises.
-- Why a power: 0.12 is shallow. At $5M TVL the term is 1.25 (its cap); at $5B it is 0.85 (its
+- Why a power: 0.15 is shallow. At $5M TVL the term is 1.30 (its cap); at $5B it is 0.82 (its
   floor); the whole curve spans a 1.47x range. It bends the board without breaking it.
 - Why clamp: the cap stops a $2M protocol from outranking a $2B one on efficiency alone; the
   floor keeps a whale pool in the game when its other numbers are strong.
